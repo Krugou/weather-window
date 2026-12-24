@@ -1,5 +1,6 @@
-import { HOUR, buildHours, parseKp, requiredKp, findWindows, blockers, newAlerts, toIcs } from './engine.js';
+import { HOUR, buildHours, parseKp, requiredKp, findWindows, failures, blockers, newAlerts, toIcs } from './engine.js';
 import { defaultActivities, FIELDS } from './activities.js';
+import { createSky } from './sky.js';
 
 const STORE = 'weather-window:v1';
 const REFRESH_MS = 15 * 60 * 1000;
@@ -11,6 +12,8 @@ const $ = (id) => document.getElementById(id);
 const state = load();
 let data = null; // { hours, timezone, updated, kpOk }
 let loadSeq = 0;
+let scrubTime = null; // hour picked on the slider; null follows the current hour
+const sky = createSky($('sky'));
 
 function load() {
   try {
@@ -54,6 +57,7 @@ function setPlace(place) {
   }
   state.sent = [];
   data = null;
+  scrubTime = null;
   save();
   render();
   refresh();
@@ -129,7 +133,73 @@ function download(activity, w) {
 function summary(w) {
   const avg = (key) => w.hours.reduce((s, h) => s + (h[key] ?? 0), 0) / w.hours.length;
   const kp = Math.max(...w.hours.map((h) => h.kp ?? 0));
-  return `${Math.round(avg('temp'))} °C · wind ${avg('wind').toFixed(1)} m/s · cloud ${Math.round(avg('cloud'))} %${kp ? ` · Kp up to ${kp.toFixed(1)}` : ''}`;
+  return `${Math.round(avg('temp'))} °C · wind ${avg('wind').toFixed(1)} m/s · cloud ${Math.round(avg('cloud'))} %${kp ? ` · Kp ${w.hours.length > 1 ? 'up to ' : ''}${kp.toFixed(1)}` : ''}`;
+}
+
+const upcoming = (now) => data.hours.filter((h) => h.time + HOUR > now && h.time < now + 72 * HOUR);
+
+function duration(seconds) {
+  const min = Math.max(1, Math.round(seconds / 60));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 10 && min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+}
+
+function renderHero() {
+  $('scrub').hidden = !data;
+  if (!data) {
+    $('headline').textContent = state.place ? `Reading the sky over ${state.place.name}…` : 'Know when to step outside.';
+    $('subline').textContent = 'A heads-up when conditions fit what you want to do.';
+    return;
+  }
+  const now = Date.now() / 1000;
+  const next = state.activities
+    .filter((a) => a.enabled)
+    .flatMap((a) => findWindows(data.hours, a.rules, now).slice(0, 1).map((w) => ({ a, w })))
+    .sort((x, y) => Math.max(x.w.start, now) - Math.max(y.w.start, now))[0];
+  if (!next) {
+    $('headline').textContent = 'No windows in the next 72 hours.';
+    $('subline').textContent = 'Still watching. Loosen a condition below to see more.';
+  } else if (next.w.start <= now) {
+    $('headline').textContent = `${next.a.name}: go now.`;
+    $('subline').textContent = `The window closes in ${duration(next.w.end - now)}, at ${clock(next.w.end)}.`;
+  } else {
+    $('headline').textContent = `${next.a.name} in ${duration(next.w.start - now)}.`;
+    $('subline').textContent = range(next.w);
+  }
+  renderSky();
+}
+
+function renderSky() {
+  const hours = upcoming(Date.now() / 1000);
+  if (!hours.length) return;
+  const index = Math.max(0, hours.findIndex((h) => h.time === scrubTime));
+  const hour = hours[index];
+  $('hour').max = hours.length - 1;
+  $('hour').value = index;
+  const label = `${index ? `${day(hour.time)} ${clock(hour.time)}` : 'Now'} · ${summary({ hours: [hour] })}`;
+  $('hour-label').textContent = label;
+  $('hour').setAttribute('aria-valuetext', label);
+  sky.show(hour, requiredKp(state.place.lat, state.place.lon));
+  for (const cell of document.querySelectorAll('.strip i')) cell.classList.toggle('at', cell.dataset.time === String(hour.time));
+}
+
+/** One cell per hour: solid inside a window, faint when it fits but is too short. */
+function strip(activity, windows, now) {
+  const cells = upcoming(now).map((h, i) => {
+    const inside = windows.some((w) => h.time >= w.start && h.time < w.end);
+    const failed = inside ? [] : failures(h, activity.rules);
+    const cell = el('i', {
+      className: `${inside ? 'yes' : failed.length ? '' : 'short'}${i && h.localHour === 0 ? ' midnight' : ''}`,
+      title: `${day(h.time)} ${clock(h.time)}: ${inside ? 'good' : failed.join(', ') || 'fits, but too short'}`,
+      onclick: () => { scrubTime = h.time; renderSky(); },
+    });
+    cell.dataset.time = h.time;
+    return cell;
+  });
+  const box = el('div', { className: 'strip' }, ...cells);
+  box.setAttribute('aria-hidden', 'true');
+  return box;
 }
 
 function card(activity) {
@@ -160,6 +230,7 @@ function card(activity) {
     el('header', {},
       el('h2', { textContent: `${activity.icon} ${activity.name}` }),
       el('span', { className: 'badge', textContent: badge })),
+    data && activity.enabled && strip(activity, windows, now),
     list.length ? el('ul', {}, ...list) : empty,
     editor(activity));
 }
@@ -205,6 +276,7 @@ function render() {
   $('tools').hidden = !ready;
   $('place-name').textContent = ready ? state.place.name : 'no location yet';
   $('cards').replaceChildren(...(ready ? state.activities.map(card) : []));
+  renderHero();
   const supported = 'Notification' in window;
   const granted = supported && Notification.permission === 'granted';
   $('notify').disabled = !supported || Notification.permission === 'denied';
@@ -278,7 +350,14 @@ $('reset').onclick = () => {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('hour').oninput = () => {
+  scrubTime = upcoming(Date.now() / 1000)[$('hour').value]?.time ?? null;
+  if ($('hour').value === '0') scrubTime = null;
+  renderSky();
+};
+
 setInterval(refresh, REFRESH_MS);
+setInterval(renderHero, 30000); // keeps the countdown moving
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && (!data || Date.now() / 1000 - data.updated > REFRESH_MS / 1000)) refresh();
 });

@@ -11,9 +11,19 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1>Weather Window</h1>
+      <p id="headline">Know when to step outside.</p>
+      <p id="subline">A heads-up when conditions fit what you want to do.</p>
+      <div id="scrub" hidden>
+        <input id="hour" type="range" min="0" max="71" value="0" aria-label="Show the sky at this hour">
+        <output id="hour-label" for="hour"></output>
+      </div>
+    </div>
+  </div>
   <main>
-    <h1>Weather Window</h1>
-    <p class="muted">Not a forecast. A heads-up when conditions fit what you want to do.</p>
 
     <section aria-label="Location">
       <p>Watching: <strong id="place-name"></strong></p>
