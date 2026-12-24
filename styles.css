@@ -1,0 +1,32 @@
+:root { color-scheme: light dark; --bg: #f4f6f8; --card: #fff; --text: #17202a; --muted: #5d6b79; --line: #d8dee5; --open: #16864a; --soon: #b36b00; --later: #2b6cb0; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1420; --card: #17202f; --text: #e8edf4; --muted: #9aa8ba; --line: #2b3648; --open: #4ade80; --soon: #fbbf24; --later: #7cb7ff; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+h1 { margin: 0; }
+h2 { margin: 0; font-size: 1.1rem; }
+a { color: var(--later); }
+.muted { color: var(--muted); font-size: .9rem; }
+.row, form { display: flex; flex-wrap: wrap; gap: .5rem; }
+input, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .45rem .75rem; }
+input[type=search] { flex: 1 1 12rem; }
+button { cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-left: .35rem solid var(--line); border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
+.card.open { border-left-color: var(--open); }
+.card.soon { border-left-color: var(--soon); }
+.card.later { border-left-color: var(--later); }
+.card header, .card li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.card li span { display: block; color: var(--muted); font-size: .85rem; }
+.badge { font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.open .badge { color: var(--open); }
+.soon .badge { color: var(--soon); }
+.later .badge { color: var(--later); }
+.small { font-size: .8rem; padding: .25rem .6rem; }
+.danger { margin-top: .75rem; }
+summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+details label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .4rem; font-size: .9rem; }
+details label input:not([type=checkbox]) { width: 9rem; flex: none; }
+footer { margin-top: 2rem; }

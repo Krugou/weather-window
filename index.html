@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://services.swpc.noaa.gov">
+  <meta name="description" content="Get told when a good window opens for aurora watching, yard work, commuting and more.">
+  <title>Weather Window</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>Weather Window</h1>
+    <p class="muted">Not a forecast. A heads-up when conditions fit what you want to do.</p>
+
+    <section aria-label="Location">
+      <p>Watching: <strong id="place-name"></strong></p>
+      <form id="search">
+        <input id="city" type="search" placeholder="Search city" aria-label="City" autocomplete="off">
+        <button type="submit">Search</button>
+        <button type="button" id="locate">Use my location</button>
+      </form>
+      <ul id="results"></ul>
+      <p id="status" class="muted" role="status"></p>
+    </section>
+
+    <p id="welcome">Choose a place to see your next windows.</p>
+
+    <div id="tools" hidden>
+      <div class="row">
+        <button type="button" id="notify">Turn on notifications</button>
+        <button type="button" id="refresh">Refresh</button>
+        <button type="button" id="add">Add activity</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <p class="muted">Alerts arrive while this page is open (a background tab is fine). It checks every 15 minutes. A closed page cannot notify you; use “Add to calendar” for reminders.</p>
+    </div>
+
+    <div id="cards"></div>
+
+    <footer class="muted">
+      Weather by <a href="https://open-meteo.com/">Open-Meteo</a>, Kp forecast by <a href="https://www.swpc.noaa.gov/">NOAA SWPC</a>.
+      The aurora threshold is a rough estimate from your latitude. Settings stay in your browser.
+    </footer>
+  </main>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
